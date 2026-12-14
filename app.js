@@ -250,16 +250,55 @@
     }).then(function () { setBusy(form, false); });
   }
 
+  // Auth panels: signin, signup, forgot (ask for a reset link), reset (choose a new password).
+  var AUTH_VIEWS = ['signin', 'signup', 'forgot', 'reset'];
   function selectTab(which) {
-    var signin = which === 'signin';
-    [['signin', signin], ['signup', !signin]].forEach(function (p) {
-      var tab = document.getElementById('tab-' + p[0]);
-      tab.setAttribute('aria-selected', String(p[1]));
-      tab.tabIndex = p[1] ? 0 : -1;
-      document.getElementById('form-' + p[0]).hidden = !p[1];
-      document.getElementById('pitch-' + p[0]).hidden = !p[1];
+    if (AUTH_VIEWS.indexOf(which) < 0) which = 'signin';
+    if ((which === 'forgot' || which === 'reset') && !sb) which = 'signin';
+    var pitch = (which === 'signup') ? 'signup' : 'signin';
+    var tabbed = which === 'signin' || which === 'signup';
+    document.querySelector('.tabs').hidden = !tabbed;
+    AUTH_VIEWS.forEach(function (v) {
+      document.getElementById('form-' + v).hidden = v !== which;
+      if (v === 'signin' || v === 'signup') {
+        var tab = document.getElementById('tab-' + v);
+        tab.setAttribute('aria-selected', String(v === which));
+        tab.tabIndex = v === which ? 0 : -1;
+        document.getElementById('pitch-' + v).hidden = v !== pitch;
+      }
     });
-    if (!signin) animateSteps();
+    if (which === 'signup') animateSteps();
+    var first = document.querySelector('#form-' + which + ' input');
+    if (first && !tabbed) first.focus();
+  }
+
+  function forgotSubmit(form) {
+    var email = form.email.value.trim().toLowerCase();
+    if (!isEmail(email)) return authError(form, 'Enter a valid email address.', 'email');
+    authError(form, '');
+    setBusy(form, true);
+    sb.auth.resetPasswordForEmail(email, { redirectTo: appBaseUrl() + '#reset' }).then(function (r) {
+      if (r.error && /rate limit|too many/i.test(r.error.message)) return authError(form, friendlyError(r.error));
+      // Same message whether or not the account exists, so emails cannot be probed.
+      var el = form.querySelector('.error');
+      el.textContent = 'If an account exists for ' + email + ', a reset link is on its way. Check your inbox (and spam). The link works once.';
+      el.classList.add('ok'); el.hidden = false;
+      form.querySelector('button[type="submit"]').textContent = 'Send it again';
+    }, function (e) { authError(form, friendlyError(e)); }).then(function () { setBusy(form, false); });
+  }
+
+  function resetSubmit(form) {
+    var pw = form.password.value;
+    if (pw.length < 8) return authError(form, 'Password must be at least 8 characters.', 'password');
+    if (pw !== form.confirm.value) return authError(form, 'Passwords do not match.', 'confirm');
+    authError(form, '');
+    setBusy(form, true);
+    sb.auth.updateUser({ password: pw }).then(function (r) {
+      if (r.error) return authError(form, friendlyError(r.error), 'password');
+      form.reset();
+      history.replaceState(null, '', location.pathname + location.search);
+      enterApp();
+    }, function (e) { authError(form, friendlyError(e)); }).then(function () { setBusy(form, false); });
   }
 
   // Slide-left-in, character by character, for the sign up steps.
@@ -340,6 +379,15 @@
     });
     document.getElementById('form-signin').addEventListener('submit', function (e) { e.preventDefault(); signIn(e.target); });
     document.getElementById('form-signup').addEventListener('submit', function (e) { e.preventDefault(); signUp(e.target); });
+    document.getElementById('form-forgot').addEventListener('submit', function (e) { e.preventDefault(); if (sb) forgotSubmit(e.target); });
+    document.getElementById('form-reset').addEventListener('submit', function (e) { e.preventDefault(); if (sb) resetSubmit(e.target); });
+    if (sb) {
+      document.getElementById('forgot-row').hidden = false;
+      document.getElementById('auth-note').textContent = 'Pages opened from a scanned QR code never need an account.';
+    }
+    var swapTo = function (v) { selectTab(v); if (window.QRLMotion) QRLMotion.swap(document.getElementById('pitch-signin')); };
+    document.getElementById('to-forgot').addEventListener('click', function () { swapTo('forgot'); });
+    Array.prototype.forEach.call(document.querySelectorAll('.back-signin'), function (b) { b.addEventListener('click', function () { swapTo('signin'); }); });
     Array.prototype.forEach.call(document.querySelectorAll('.pw-toggle'), function (btn) {
       btn.addEventListener('click', function () {
         var input = btn.parentNode.querySelector('input');
@@ -419,7 +467,7 @@
     document.getElementById('auth').hidden = false;
     document.title = 'Sign in · QR Code Linker';
     renderDemoQrs();
-    selectTab(tab === 'signup' ? 'signup' : 'signin');
+    selectTab(tab);
     window.scrollTo(0, 0);
     if (window.QRLMotion) QRLMotion.auth();
   }
@@ -763,6 +811,14 @@
         var data = decodeData(hash.slice(HASH_KEY.length));
         if (data.links.length) return showLanding(data);
       } catch (e) { /* fall through to the builder */ }
+    }
+    if (hash === 'forgot') return showAuth(sb ? 'forgot' : 'signin');
+    if (hash === 'reset') {
+      if (!sb) return showAuth('signin');
+      return currentUser().then(function (user) {
+        showAuth(user ? 'reset' : 'forgot');
+        if (!user) authError(document.getElementById('form-forgot'), 'That reset link has expired or was already used. Request a new one.');
+      });
     }
     if (hash === 'signin' || hash === 'signup') {
       return currentUser().then(function (user) { if (user) enterApp(); else showAuth(hash); });

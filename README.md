@@ -29,7 +29,7 @@ The app has two modes, chosen by `config.js`:
 5. **Authentication → Providers → Email**: keep *Confirm email* on. For real sending volume, add a custom SMTP sender under *Authentication → SMTP Settings*, because the built-in mailer is heavily rate limited.
 6. Commit `config.js` and push. GitHub Pages redeploys in about a minute. Sign up on the live site to test.
 
-Password reset: use *Authentication → Users → Send password recovery* until an in-app reset screen is added.
+Password reset: built in. "Forgot password?" on the sign in screen emails a one-time link that opens the "Choose a new password" screen. Make sure the Site URL and Redirect URLs from step 4 are set, or the link will not return to the app.
 
 ## Run locally
 
