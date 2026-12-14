@@ -221,6 +221,7 @@
         <p id="error" class="error" role="alert" hidden></p>
       </section>
 
+
       <aside id="result" class="result" hidden>
         <p class="lab">Live preview</p>
         <h2>Your code is ready.</h2>
@@ -235,9 +236,17 @@
           <button id="copy-link" type="button" class="btn inkline">Copy link</button>
           <button id="download-png" type="button" class="btn inkline">Download PNG</button>
           <button id="download-svg" type="button" class="btn inkline">Download SVG</button>
+          <button id="save-code" type="button" class="btn ink" hidden>Save to my account</button>
+          <button id="new-code" type="button" class="btn inkline" hidden>Start a new code</button>
         </div>
       </aside>
     </div>
+
+    <section id="saved" class="saved edge" hidden aria-labelledby="saved-h">
+      <h2 id="saved-h"><span class="step-no">04</span>Your saved codes</h2>
+      <p id="saved-empty" class="saved-empty">Nothing saved yet. Build a code and press Save.</p>
+      <ul id="saved-list" class="saved-list"></ul>
+    </section>
   </main>
 
   <!-- Landing: shown when a QR code is scanned -->
@@ -259,6 +268,8 @@
     </li>
   </template>
 
+  <script src="config.js"></script>
+  <script src="vendor/supabase.js"></script>
   <script src="vendor/qrcode.js"></script>
   <script src="vendor/gsap.min.js"></script>
   <script src="vendor/ScrollTrigger.min.js"></script>

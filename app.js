@@ -75,7 +75,46 @@
     return location.href.split('#')[0].split('?')[0];
   }
 
-  // ---- Accounts (client-side only: this app has no server) ----
+  // ---- Backend (Supabase) ----
+  // With config.js filled in, accounts and saved codes live on the server.
+  // Without it, the app falls back to browser-only accounts (below).
+
+  var CFG = window.QRL_CONFIG || {};
+  var sb = null;
+  try {
+    if (CFG.supabaseUrl && CFG.supabaseAnonKey && window.supabase) {
+      sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, {
+        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' }
+      });
+    }
+  } catch (e) { sb = null; }
+
+  function friendlyError(err) {
+    var m = (err && err.message) || '';
+    if (/invalid login/i.test(m)) return 'Incorrect email or password.';
+    if (/already registered|already been registered/i.test(m)) return 'An account with this email already exists. Try signing in.';
+    if (/email not confirmed/i.test(m)) return 'Confirm your email first: check your inbox for the link we sent.';
+    if (/rate limit|too many/i.test(m)) return 'Too many attempts. Please wait a minute and try again.';
+    if (/password/i.test(m)) return m;
+    if (/network|fetch/i.test(m)) return 'Could not reach the server. Check your connection and try again.';
+    return 'Something went wrong. Please try again.';
+  }
+
+  // Resolves to { email, name } for the signed-in person, or null.
+  function currentUser() {
+    if (sb) {
+      return sb.auth.getSession().then(function (r) {
+        var u = r && r.data && r.data.session && r.data.session.user;
+        if (!u) return null;
+        var meta = u.user_metadata || {};
+        return { email: u.email, name: meta.name || u.email };
+      }, function () { return null; });
+    }
+    var s = getSession();
+    return Promise.resolve(s ? { email: s.email, name: loadUsers()[s.email].name || s.email } : null);
+  }
+
+  // ---- Accounts (local fallback: browser-only, used when no backend is configured) ----
 
   var USERS_KEY = 'qrl.users';
   var SESSION_KEY = 'qrl.session';
@@ -131,6 +170,7 @@
   function authError(form, msg, field) {
     var el = form.querySelector('.error');
     el.textContent = msg || '';
+    el.classList.remove('ok');
     el.hidden = !msg;
     Array.prototype.forEach.call(form.querySelectorAll('input'), function (i) { i.removeAttribute('aria-invalid'); });
     if (msg && field && form.elements[field]) {
@@ -151,6 +191,23 @@
     if (!isEmail(email)) return authError(form, 'Enter a valid email address.', 'email');
     if (pw.length < 8) return authError(form, 'Password must be at least 8 characters.', 'password');
     if (pw !== form.confirm.value) return authError(form, 'Passwords do not match.', 'confirm');
+    if (sb) {
+      authError(form, '');
+      setBusy(form, true);
+      sb.auth.signUp({
+        email: email, password: pw,
+        options: { data: { name: name }, emailRedirectTo: appBaseUrl() + '#signin' }
+      }).then(function (r) {
+        if (r.error) return authError(form, friendlyError(r.error), /password/i.test(r.error.message) ? 'password' : 'email');
+        if (r.data && r.data.session) { form.reset(); return enterApp(); }
+        // Email confirmation is on: the account exists once the link is clicked.
+        form.reset();
+        var el = form.querySelector('.error');
+        el.textContent = 'Almost there! We sent a confirmation link to ' + email + '. Open it, then sign in.';
+        el.classList.add('ok'); el.hidden = false;
+      }, function (e) { authError(form, friendlyError(e)); }).then(function () { setBusy(form, false); });
+      return;
+    }
     var users = loadUsers();
     if (users[email]) return authError(form, 'An account with this email already exists. Try signing in.', 'email');
     authError(form, '');
@@ -173,6 +230,14 @@
     if (!email || !pw) return authError(form, 'Enter your email and password.', form.email.value.trim() ? 'password' : 'email');
     authError(form, '');
     setBusy(form, true);
+    if (sb) {
+      sb.auth.signInWithPassword({ email: email, password: pw }).then(function (r) {
+        if (r.error) return authError(form, friendlyError(r.error), 'password');
+        form.reset();
+        enterApp();
+      }, function (e) { authError(form, friendlyError(e)); }).then(function () { setBusy(form, false); });
+      return;
+    }
     var user = loadUsers()[email];
     // Hash even for unknown emails so timing doesn't reveal which accounts exist.
     hashPassword(pw, user ? user.salt : null).then(function (h) {
@@ -287,8 +352,9 @@
     });
     initTheme();
     document.getElementById('sign-out').addEventListener('click', function () {
+      var done = function () { if (location.hash === '#home') location.reload(); else location.hash = '#home'; };
       storeRemove(SESSION_KEY);
-      if (location.hash === '#home') location.reload(); else location.hash = '#home';
+      if (sb) sb.auth.signOut().then(done, done); else done();
     });
   }
 
@@ -361,14 +427,16 @@
   // Shows the editor when signed in, otherwise the sign in / sign up screen.
   function enterApp() {
     initAuth();
-    var session = getSession();
-    if (!session) return showAuth();
-    document.getElementById('auth').hidden = true;
-    document.getElementById('user-name').textContent = loadUsers()[session.email].name || session.email;
-    showBuilder();
-    if (window.QRLMotion) QRLMotion.builder();
-    document.title = 'QR Code Linker';
-    window.scrollTo(0, 0);
+    currentUser().then(function (user) {
+      if (!user) return showAuth();
+      document.getElementById('auth').hidden = true;
+      document.getElementById('user-name').textContent = user.name;
+      showBuilder();
+      if (sb) loadSaved();
+      if (window.QRLMotion) QRLMotion.builder();
+      document.title = 'QR Code Linker';
+      window.scrollTo(0, 0);
+    });
   }
 
   // ---- Landing view ----
@@ -564,6 +632,91 @@
     });
   }
 
+  // ---- Saved codes (server only) ----
+
+  var editingId = null;
+
+  function collectData() {
+    return { title: els.title.value.trim(), links: collectLinks().links };
+  }
+
+  function setSaveLabel() {
+    els.saveCode.textContent = editingId ? 'Update saved code' : 'Save to my account';
+    els.newCode.hidden = !editingId;
+  }
+
+  function saveCode() {
+    var data = collectData();
+    if (!data.links.length) return;
+    var btn = els.saveCode;
+    var row = { title: data.title, links: data.links.map(function (l) { return [l.label, l.url]; }) };
+    btn.disabled = true;
+    var q = editingId
+      ? sb.from('codes').update(row).eq('id', editingId).select('id').single()
+      : sb.from('codes').insert(row).select('id').single();
+    q.then(function (r) {
+      if (r.error) { btn.textContent = 'Could not save'; return; }
+      editingId = r.data.id;
+      btn.textContent = 'Saved!';
+      loadSaved();
+    }, function () { btn.textContent = 'Could not save'; }).then(function () {
+      btn.disabled = false;
+      setTimeout(setSaveLabel, 1500);
+    });
+  }
+
+  function loadSaved() {
+    var box = document.getElementById('saved');
+    box.hidden = false;
+    sb.from('codes').select('id,title,links,updated_at').order('updated_at', { ascending: false }).then(function (r) {
+      var list = document.getElementById('saved-list');
+      list.innerHTML = '';
+      var rows = (r && r.data) || [];
+      document.getElementById('saved-empty').hidden = rows.length > 0;
+      rows.forEach(function (c) {
+        var li = document.createElement('li');
+        var t = document.createElement('div'); t.className = 'si-t';
+        var b = document.createElement('b'); b.textContent = c.title || 'Untitled code';
+        var sm = document.createElement('small');
+        var n = Array.isArray(c.links) ? c.links.length : 0;
+        sm.textContent = n + (n === 1 ? ' link' : ' links') + ' · ' + new Date(c.updated_at).toLocaleDateString();
+        t.appendChild(b); t.appendChild(sm);
+        var open = document.createElement('button'); open.type = 'button'; open.className = 'pill-btn'; open.textContent = 'Open';
+        open.addEventListener('click', function () { openSaved(c); });
+        var del = document.createElement('button'); del.type = 'button'; del.className = 'pill-btn'; del.textContent = 'Delete';
+        del.addEventListener('click', function () {
+          if (!confirm('Delete "' + (c.title || 'Untitled code') + '"? Codes already printed or shared keep working.')) return;
+          sb.from('codes').delete().eq('id', c.id).then(function () {
+            if (editingId === c.id) { editingId = null; setSaveLabel(); }
+            loadSaved();
+          });
+        });
+        li.appendChild(t); li.appendChild(open); li.appendChild(del);
+        list.appendChild(li);
+      });
+    });
+  }
+
+  function openSaved(c) {
+    editingId = c.id;
+    els.title.value = c.title || '';
+    els.links.innerHTML = '';
+    (c.links || []).forEach(function (l) { addRow(l[0], l[1]); });
+    if (!els.links.children.length) addRow();
+    setSaveLabel();
+    render();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function newCode() {
+    editingId = null;
+    els.title.value = '';
+    els.links.innerHTML = '';
+    addRow(); addRow();
+    setSaveLabel();
+    render();
+  }
+
   function showBuilder() {
     if (els.links) {
       document.getElementById('landing').hidden = true;
@@ -577,6 +730,13 @@
     els.openLink = document.getElementById('open-link');
     els.copyLink = document.getElementById('copy-link');
     els.fileWarning = document.getElementById('file-warning');
+    els.saveCode = document.getElementById('save-code');
+    els.newCode = document.getElementById('new-code');
+    if (sb) {
+      els.saveCode.hidden = false;
+      els.saveCode.addEventListener('click', saveCode);
+      els.newCode.addEventListener('click', newCode);
+    }
 
     addRow();
     addRow();
@@ -604,10 +764,11 @@
         if (data.links.length) return showLanding(data);
       } catch (e) { /* fall through to the builder */ }
     }
-    if (hash === 'signin' || hash === 'signup') return showAuth(hash);
+    if (hash === 'signin' || hash === 'signup') {
+      return currentUser().then(function (user) { if (user) enterApp(); else showAuth(hash); });
+    }
     if (hash === 'home') return showHome();
-    if (!getSession()) return showHome();
-    enterApp();
+    currentUser().then(function (user) { if (user) enterApp(); else showHome(); });
   }
 
   window.addEventListener('hashchange', function () { location.reload(); });

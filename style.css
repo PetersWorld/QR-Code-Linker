@@ -147,6 +147,16 @@ input::placeholder{color:var(--su);opacity:.85}
 .result h2{font-size:44px;letter-spacing:-.04em;line-height:1;font-weight:700;margin:12px 0 28px}
 .res-vf{max-width:300px;margin:0 auto 28px}
 .meta{font-size:13px;line-height:1.4;color:rgba(26,26,26,.72);overflow-wrap:anywhere;margin-bottom:20px}
+.saved{padding-bottom:96px;margin-top:-24px}
+.saved h2{font-size:22px;letter-spacing:-.02em;margin:0 0 16px}
+.saved-empty{color:var(--mu);opacity:.7;margin:0}
+.saved-list{list-style:none;margin:0;padding:0;border-top:1px solid var(--bd)}
+.saved-list li{display:flex;align-items:center;gap:12px;padding:16px 0;border-bottom:1px solid var(--bd)}
+.saved-list .si-t{flex:1;min-width:0}
+.saved-list .si-t b{display:block;font-size:20px;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.saved-list .si-t small{opacity:.7}
+.saved-list .pill-btn{flex:none}
+.error.ok{border-color:var(--lime,#C6F26B);color:inherit}
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .actions .btn{min-height:52px;padding:0 16px;font-size:16px}
 
