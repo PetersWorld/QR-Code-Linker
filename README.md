@@ -15,7 +15,21 @@ Features: page title, up to 20 links with optional labels, live preview, PNG/SVG
 
 ## Sign in and sign up
 
-The editor sits behind a simple sign in / sign up screen. Because the app has no server, accounts are stored **only in the browser that created them** (in `localStorage`, with salted PBKDF2 password hashes). They don't sync across devices and clearing site data removes them. This keeps casual visitors out of the editor; it is not real security. For shared, cross-device accounts you'd need a backend such as Firebase Auth or Supabase.
+The app has two modes, chosen by `config.js`:
+
+- **Local mode** (default, `config.js` empty): accounts are stored only in the browser that created them (`localStorage`, salted PBKDF2 hashes). Nothing syncs and it is not real security.
+- **Live mode** (Supabase filled in): real accounts with email confirmation, sessions that work on any device, and **saved codes** (Save, Open, Update, Delete) stored per account. Scanned pages still need no account and no server, because the links live inside the QR code.
+
+## Go live with real accounts (Supabase, free tier)
+
+1. Create a project at https://supabase.com (free plan is enough).
+2. **SQL Editor → New query**: paste `supabase/schema.sql` and run it. This creates the `codes` table with row level security, so each person can only read and change their own codes.
+3. **Project Settings → API**: copy the *Project URL* and the *anon public* key into `config.js`. Both are public by design. Never put the `service_role` key anywhere in this repo.
+4. **Authentication → URL Configuration**: set *Site URL* to your live address (for example `https://petersworld.github.io/QR-Code-Linker/`) and add the same address to *Redirect URLs*. Add your custom domain here too if you use one.
+5. **Authentication → Providers → Email**: keep *Confirm email* on. For real sending volume, add a custom SMTP sender under *Authentication → SMTP Settings*, because the built-in mailer is heavily rate limited.
+6. Commit `config.js` and push. GitHub Pages redeploys in about a minute. Sign up on the live site to test.
+
+Password reset: built in. "Forgot password?" on the sign in screen emails a one-time link that opens the "Choose a new password" screen. Make sure the Site URL and Redirect URLs from step 4 are set, or the link will not return to the app.
 
 ## Run locally
 

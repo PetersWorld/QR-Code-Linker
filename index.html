@@ -140,6 +140,7 @@
             <svg class="eye-off" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M3 3l18 18"/></svg>
           </button></span>
         </label>
+        <p class="forgot-row" id="forgot-row" hidden><button type="button" class="link-btn" id="to-forgot">Forgot password?</button></p>
         <button type="submit" class="btn block">Sign in <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12L12 4M5.5 4H12v6.5"/></svg></button>
       </form>
 
@@ -168,7 +169,38 @@
         </label>
         <button type="submit" class="btn block">Create account <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12L12 4M5.5 4H12v6.5"/></svg></button>
       </form>
-        <p class="auth-note">Accounts are stored only in this browser. Pages opened from a scanned QR code never need an account.</p>
+      <form id="form-forgot" class="auth-form" aria-labelledby="forgot-h" novalidate hidden>
+        <h2 id="forgot-h" class="form-h">Reset your password</h2>
+        <p class="form-sub">Enter the email you signed up with and we will send you a link to choose a new password.</p>
+        <p class="error" role="alert" hidden></p>
+        <label class="field"><span>Email</span>
+          <input type="email" name="email" autocomplete="email" inputmode="email" placeholder="you@example.com" required>
+        </label>
+        <button type="submit" class="btn block">Send reset link</button>
+        <p class="forgot-row"><button type="button" class="link-btn back-signin">&larr; Back to sign in</button></p>
+      </form>
+
+      <form id="form-reset" class="auth-form" aria-labelledby="reset-h" novalidate hidden>
+        <h2 id="reset-h" class="form-h">Choose a new password</h2>
+        <p class="form-sub">Use at least 8 characters. You will be signed in right after.</p>
+        <p class="error" role="alert" hidden></p>
+        <label class="field"><span>New password</span>
+          <span class="pw-wrap"><input type="password" name="password" autocomplete="new-password" minlength="8" placeholder="New password" required>
+          <button type="button" class="pw-toggle" aria-label="Show password" aria-pressed="false">
+            <svg class="eye-on" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+            <svg class="eye-off" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M3 3l18 18"/></svg>
+          </button></span>
+        </label>
+        <label class="field"><span>Confirm new password</span>
+          <span class="pw-wrap"><input type="password" name="confirm" autocomplete="new-password" placeholder="Repeat new password" required>
+          <button type="button" class="pw-toggle" aria-label="Show password" aria-pressed="false">
+            <svg class="eye-on" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+            <svg class="eye-off" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M3 3l18 18"/></svg>
+          </button></span>
+        </label>
+        <button type="submit" class="btn block">Save new password</button>
+      </form>
+        <p class="auth-note" id="auth-note">Accounts are stored only in this browser. Pages opened from a scanned QR code never need an account.</p>
       </section>
     </div>
   </main>
@@ -221,6 +253,7 @@
         <p id="error" class="error" role="alert" hidden></p>
       </section>
 
+
       <aside id="result" class="result" hidden>
         <p class="lab">Live preview</p>
         <h2>Your code is ready.</h2>
@@ -235,9 +268,17 @@
           <button id="copy-link" type="button" class="btn inkline">Copy link</button>
           <button id="download-png" type="button" class="btn inkline">Download PNG</button>
           <button id="download-svg" type="button" class="btn inkline">Download SVG</button>
+          <button id="save-code" type="button" class="btn ink" hidden>Save to my account</button>
+          <button id="new-code" type="button" class="btn inkline" hidden>Start a new code</button>
         </div>
       </aside>
     </div>
+
+    <section id="saved" class="saved edge" hidden aria-labelledby="saved-h">
+      <h2 id="saved-h"><span class="step-no">04</span>Your saved codes</h2>
+      <p id="saved-empty" class="saved-empty">Nothing saved yet. Build a code and press Save.</p>
+      <ul id="saved-list" class="saved-list"></ul>
+    </section>
   </main>
 
   <!-- Landing: shown when a QR code is scanned -->
@@ -259,6 +300,8 @@
     </li>
   </template>
 
+  <script src="config.js"></script>
+  <script src="vendor/supabase.js"></script>
   <script src="vendor/qrcode.js"></script>
   <script src="vendor/gsap.min.js"></script>
   <script src="vendor/ScrollTrigger.min.js"></script>
