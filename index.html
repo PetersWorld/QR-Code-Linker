@@ -106,14 +106,14 @@
   <!-- Auth: shown when signed out -->
   <main id="auth" class="auth-page" hidden>
     <div class="auth-pitch">
-      <p class="lab">Your links, one code</p>
+      <p class="lab" id="pitch-lab">Sign in</p>
       <div class="pitch-wrap">
         <div id="pitch-signin" class="pitch">
-          <h1>Welcome <span class="ml-line">back.</span></h1>
+          <h1>Welcome<br><span class="ml-line">back.</span></h1>
           <p>Your links, your codes, one place to pick up where you left off.</p>
         </div>
         <div id="pitch-signup" class="pitch" hidden>
-          <h1>Make a code <span class="ml-line">in a minute.</span></h1>
+          <h1>Make a code<br><span class="ml-line">in a minute.</span></h1>
           <p>Create a free account, add your links and download your QR code.</p>
         </div>
       </div>
@@ -180,6 +180,14 @@
         <p class="forgot-row"><button type="button" class="link-btn back-signin">&larr; Back to sign in</button></p>
       </form>
 
+      <form id="form-sent" class="auth-form" aria-labelledby="sent-h" novalidate hidden>
+        <h2 id="sent-h" class="form-h">Check your email</h2>
+        <p class="error" role="alert" hidden></p>
+        <div class="okb"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg><span>If an account exists for <b id="sent-email"></b>, a reset link is on its way. Check your inbox and spam. The link works once.</span></div>
+        <button type="submit" class="btn block">Send it again</button>
+        <p class="forgot-row sent-links"><button type="button" class="link-btn" id="sent-other">Use a different email</button><button type="button" class="link-btn back-signin">Back to sign in</button></p>
+      </form>
+
       <form id="form-reset" class="auth-form" aria-labelledby="reset-h" novalidate hidden>
         <h2 id="reset-h" class="form-h">Choose a new password</h2>
         <p class="form-sub">Use at least 8 characters. You will be signed in right after.</p>
@@ -212,9 +220,9 @@
         <img class="logo logo-on-dark" src="img/logo-dark.png" alt="QR Code Linker" width="195" height="52"><img class="logo logo-on-light" src="img/logo-light.png" alt="QR Code Linker" width="195" height="52">
       </a>
       <div class="userbar">
-        <button type="button" class="theme-toggle" aria-label="Switch to light mode" title="Switch to light mode" aria-pressed="false"><svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg><svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
         <span class="who">Welcome <strong id="user-name"></strong></span>
         <button id="sign-out" type="button" class="pill-btn">Sign out</button>
+        <button type="button" class="theme-toggle" aria-label="Switch to light mode" title="Switch to light mode" aria-pressed="false"><svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg><svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
       </div>
     </header>
 
@@ -294,8 +302,8 @@
 
   <template id="link-row">
     <li class="link-row">
-      <input class="label" type="text" maxlength="60" placeholder="Label (optional)" aria-label="Link label">
-      <input class="url" type="url" placeholder="https://example.com" aria-label="Link URL">
+      <label class="lf"><span>Label</span><input class="label" type="text" maxlength="60" placeholder="Label (optional)"></label>
+      <label class="lf"><span>URL</span><input class="url" type="url" placeholder="https://example.com"></label>
       <button type="button" class="icon-btn remove" aria-label="Remove link" title="Remove">&times;</button>
     </li>
   </template>
